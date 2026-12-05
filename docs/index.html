@@ -163,6 +163,10 @@ body.playing .hero,body.playing #learn,body.playing #games,body.playing footer{d
 .k .s,.k .a{position:absolute;font:clamp(.5rem,1.3vw,.72rem) var(--text);color:var(--muted)}
 .k .s{right:4px;top:3px}.k .a{right:4px;bottom:2px}
 .k .q{position:absolute;left:5px;top:3px;font:600 clamp(.45rem,1.1vw,.62rem) var(--ui);color:var(--muted);opacity:.8}
+/* Khmer + English lessons: on an English word the keys show their English letters */
+.kb.en .k .b,.kb.en .k .s,.kb.en .k .a{opacity:.16}
+.kb.en .k .q{display:block!important;left:50%;top:50%;transform:translate(-50%,-50%);font:700 clamp(.8rem,2.2vw,1.2rem) var(--ui);color:var(--ink);opacity:1}
+.kbswitch{display:inline-block;margin-right:6px;padding:2px 10px;border-radius:999px;background:#fff1c9;color:#7a4b00;font-weight:600}
 .k.mod{background:var(--raise)}
 .k.mod .ml{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font:600 clamp(.55rem,1.4vw,.78rem)/1.1 var(--ui);color:var(--muted);padding:0 2px}
 .k.inert{cursor:default;opacity:.5}
@@ -341,7 +345,7 @@ var TX={
  footBack:["← ទៅប្លង់សាកល្បង","← Experimental layout"],
  wpm:["ពាក្យ/នាទី","WPM"],acc:["ត្រឹមត្រូវ","Accuracy"],best:["ល្អបំផុត","Best"],time:["ពេល","Time"],score:["ពិន្ទុ","Score"],streak:["ជាប់ៗ","Streak"],lives:["ជីវិត","Lives"],
  newKeys:["គ្រាប់ចុចថ្មី៖ ","New keys: "],next:["បន្ទាប់៖ ","Next: "],space:["ដកឃ្លា","Space"],
- finger:["ម្រាមដៃ៖ ","Finger: "],press:["ចុច ","Press "],with:[" ជាមួយ "," with "],
+ finger:["ម្រាមដៃ៖ ","Finger: "],switchEN:["🔁 ប្ដូរក្ដារចុចទៅ English · {k}   ","🔁 Switch the keyboard to English · {k}   "],switchKM:["🔁 ប្ដូរក្ដារចុចទៅខ្មែរ · {k}   ","🔁 Switch the keyboard to Khmer · {k}   "],press:["ចុច ","Press "],with:[" ជាមួយ "," with "],
  doneL:["រួចរាល់៖ {w} ពាក្យ/នាទី, ត្រឹមត្រូវ {a}%","Done: {w} WPM, {a}% accuracy"],
  start:["ចាប់ផ្ដើម","Start"],playAgain:["លេងម្ដងទៀត","Play again"],ready:["ត្រៀមរួចហើយឬនៅ?","Ready?"],gameOver:["ចប់ល្បែង","Game over"],
  blind:["លាក់អក្សរលើគ្រាប់ចុច","Hide key labels"],hints:["ជំនួយ","Hints"],
@@ -388,6 +392,20 @@ function disp(u){
   var c=u.charCodeAt(0);return ((c>=0x17B6&&c<=0x17D3)||c===0x17DD||u.charAt(0)===COENG)?"\u25cc"+u:u;
 }
 
+// ---------- English keys for Khmer + English lessons ----------
+// In a mixed lesson, Latin characters are typed as on a US QWERTY keyboard (by key position, or the
+// character itself when the computer is already on an English layout); Khmer stays on NiDA.
+var US={Backquote:"`~",Digit1:"1!",Digit2:"2@",Digit3:"3#",Digit4:"4$",Digit5:"5%",Digit6:"6^",Digit7:"7&",Digit8:"8*",Digit9:"9(",Digit0:"0)",
+  Minus:"-_",Equal:"=+",BracketLeft:"[{",BracketRight:"]}",Backslash:"\\|",Semicolon:";:",Quote:"'\"",Comma:",<",Period:".>",Slash:"/?"},WHERE_EN={};
+"QWERTYUIOPASDFGHJKLZXCVBNM".split("").forEach(function(c){US["Key"+c]=c.toLowerCase()+c});
+Object.keys(US).forEach(function(c){WHERE_EN[US[c][0]]={code:c,layer:0};WHERE_EN[US[c][1]]={code:c,layer:1}});
+function isEN(ch){return /^[\x21-\x7e]$/.test(ch||"")}
+function mixedNow(){return !!(active&&active.type==="lesson"&&LESSONS[active.i]&&LESSONS[active.i].mixed)}
+function wantEN(){ // is the next character to type an English one?
+  if(!mixedNow()||!P||P.done)return false;var T0=P.items[P.idx];if(T0==null||P.typed===T0)return false;return isEN(T0.charAt(P.typed.length));
+}
+function switchKey(){return plat==="mac"?"Ctrl+Space / 🌐":"Win+Space"}
+
 // ---------- on-screen keyboard ----------
 var kbEl=$("kb"),keyEls={},stickyS=false,stickyA=false;
 function keyBtn(code,w,label){
@@ -432,6 +450,7 @@ function tap(code){
   if(/AltGr|Opt/.test(code)){setMods(false,!stickyA);return}
   if(code==="Space"){flash(code);input(" ");return}
   if(code==="Backspace"){input("\b");return}
+  if(wantEN()&&US[code]){var en=US[code].charAt(stickyS?1:0);setMods(false,false);flash(code);input(en);return}
   if(!K[code])return;
   var l=stickyA?2:stickyS?1:0,u=K[code][l];setMods(false,false);flash(code);if(u)input(u);
 }
@@ -444,6 +463,7 @@ document.addEventListener("keydown",function(e){
   if(e.code==="Backspace"){e.preventDefault();input("\b");return}
   if(active.type==="archer"&&ARCH&&ARCH.key(e)){e.preventDefault();return}
   if(e.key==="Enter"&&active.type==="rain"&&!rain.running){e.preventDefault();rainStart();return}
+  if(wantEN()&&!altgr){var en=isEN(e.key)?e.key:US[e.code]&&US[e.code].charAt(e.shiftKey?1:0);if(en){e.preventDefault();flash(e.code);input(en);return}}
   if(!K[e.code])return;
   e.preventDefault();
   var u=K[e.code][altgr?2:e.shiftKey?1:0];flash(e.code);if(u)input(u);
@@ -451,16 +471,18 @@ document.addEventListener("keydown",function(e){
 function buzz(){try{if(navigator.vibrate)navigator.vibrate(25)}catch(e){}}
 
 // ---------- hints ----------
-function clearHint(){Object.keys(keyEls).forEach(function(c){keyEls[c].classList.remove("hint","need")})}
+function clearHint(){Object.keys(keyEls).forEach(function(c){keyEls[c].classList.remove("hint","need")});if(!mixedNow())kbEl.classList.remove("en")}
 function showKeyHint(u,el){
   clearHint();el.textContent="";
   if(!u)return;
   if(u===" "){if(keyEls.Space)keyEls.Space.classList.add("hint");el.innerHTML="";el.appendChild(document.createTextNode(T("next")));var bb=document.createElement("b");bb.textContent=T("space");el.appendChild(bb);return}
-  var w=where[u];if(!w)return;
+  var en=mixedNow()&&isEN(u),w=en?WHERE_EN[u]:where[u];if(!w)return;
+  kbEl.classList.toggle("en",en); // the on-screen keys show their English letters
+  if(mixedNow()&&P){var sc=en?"en":"km";if(P.script&&P.script!==sc){var sw=document.createElement("span");sw.className="kbswitch";sw.textContent=T(en?"switchEN":"switchKM",{k:switchKey()});el.appendChild(sw)}P.script=sc}
   if(keyEls[w.code])keyEls[w.code].classList.add("hint");
   if(w.layer===1){keyEls.ShiftLeft&&keyEls.ShiftLeft.classList.add("need");keyEls.ShiftRight&&keyEls.ShiftRight.classList.add("need")}
   if(w.layer===2){["AltGr","OptL","OptR"].forEach(function(c){keyEls[c]&&keyEls[c].classList.add("need")})}
-  var b=document.createElement("b");b.className="kh";b.textContent=disp(u);
+  var b=document.createElement("b");b.className=en?"":"kh";b.textContent=en?u:disp(u);
   el.appendChild(document.createTextNode(T("next")));el.appendChild(b);
   el.appendChild(document.createTextNode("  ·  "+T("finger")+FINGERS[FING[w.code]][lang==="km"?0:1]+(w.layer===1?L2(" + Shift"," + Shift"):w.layer===2?" + "+modName():"")));
 }
@@ -486,7 +508,8 @@ var LESSONS=[
 // topic lessons (units 2+) come from texts-km.js and are appended after the 10 keyboard lessons
 var UNITS=[{id:1,icon:"⌨️",t:["មូលដ្ឋានក្ដារចុច","Keyboard basics"]}].concat(window.TEXT_UNITS||[]);
 LESSONS.forEach(function(l){l.unit=1});
-(window.TEXTS||[]).forEach(function(x){LESSONS.push({t:x.t,d:x.t,unit:x.unit,icon:x.icon,tid:x.id,text:x.text,keys:function(){return []}})});
+(window.TEXTS||[]).forEach(function(x){var u=(window.TEXT_UNITS||[]).filter(function(v){return v.id===x.unit})[0];
+  LESSONS.push({t:x.t,d:x.t,unit:x.unit,icon:x.icon,tid:x.id,text:x.text,mixed:!!(u&&u.mixed),keys:function(){return []}})});
 function skey(i){var l=LESSONS[i];return "nida_"+plat+(l.tid?"_t"+l.tid:"_l"+i)}
 function lessonName(i){var l=LESSONS[i];return (l.tid?l.icon+" ":T("lessonWord")+kmNum(i+1)+" · ")+l.t[lang==="km"?0:1]}
 function learnedUpTo(i){var s={};for(var j=0;j<=i&&j<7;j++)LESSONS[j].keys().forEach(function(u){s[u]=1});if(i>=6)Object.keys(where).forEach(function(u){if(where[u].layer<2)s[u]=1});return s}
@@ -683,6 +706,7 @@ function renderTrack(){
 function nextUnit(){
   var T0=P.items[P.idx];if(P.done||T0==null)return null;
   if(P.typed===T0)return P.idx<P.items.length-1?" ":null;
+  if(mixedNow()&&isEN(T0.charAt(P.typed.length)))return T0.charAt(P.typed.length);
   var best=null;Object.keys(where).forEach(function(u){if(T0.substr(P.typed.length,u.length)===u&&(!best||u.length>best.length))best=u});return best;
 }
 function practiceInput(u){
